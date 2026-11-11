@@ -104,6 +104,8 @@ func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 			sqlmock.AnyArg(), // upstream_request_id
 			sqlmock.AnyArg(), // session_id
 			log.NativeCompactionV2,
+			log.CacheCreation30mTokens,
+			log.CacheCreation12hTokens,
 			createdAt,
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(99), createdAt))
@@ -201,6 +203,8 @@ func TestUsageLogRepositoryCreate_PersistsServiceTier(t *testing.T) {
 			sqlmock.AnyArg(), // upstream_request_id
 			sqlmock.AnyArg(), // session_id
 			log.NativeCompactionV2,
+			log.CacheCreation30mTokens,
+			log.CacheCreation12hTokens,
 			createdAt,
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(100), createdAt))
@@ -269,19 +273,23 @@ func TestPrepareUsageLogInsert_PersistsCallSnapshots(t *testing.T) {
 			Content:   `{"output_text":"world"}`,
 			Truncated: true,
 		},
-		CreatedAt: createdAt,
+		CacheCreation30mTokens: 31,
+		CacheCreation12hTokens: 47,
+		CreatedAt:              createdAt,
 	}
 
 	prepared := prepareUsageLogInsert(log)
 
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
-	requestSnapshotValue, ok := prepared.args[len(prepared.args)-6].(string)
+	requestSnapshotValue, ok := prepared.args[len(prepared.args)-8].(string)
 	require.True(t, ok)
 	require.JSONEq(t, `{"content":"{\"model\":\"gpt-5.5\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}]}","truncated":false}`, requestSnapshotValue)
 
-	responseSnapshotValue, ok := prepared.args[len(prepared.args)-5].(string)
+	responseSnapshotValue, ok := prepared.args[len(prepared.args)-7].(string)
 	require.True(t, ok)
 	require.JSONEq(t, `{"content":"{\"output_text\":\"world\"}","truncated":true}`, responseSnapshotValue)
+	require.Equal(t, 31, prepared.args[len(prepared.args)-3])
+	require.Equal(t, 47, prepared.args[len(prepared.args)-2])
 }
 
 func TestPrepareUsageLogInsert_ArgCountMatchesTypes(t *testing.T) {
@@ -314,8 +322,8 @@ func TestPrepareUsageLogInsert_PersistsNativeCompactionV2WithoutChangingRequestT
 	prepared := prepareUsageLogInsert(log)
 
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
-	require.Equal(t, "boolean", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-2])
-	require.Equal(t, true, prepared.args[len(prepared.args)-2])
+	require.Equal(t, "boolean", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-4])
+	require.Equal(t, true, prepared.args[len(prepared.args)-4])
 	require.Equal(t, int16(service.RequestTypeStream), prepared.args[30])
 	require.Equal(t, service.RequestTypeStream, log.RequestType)
 	require.True(t, log.Stream)
@@ -934,14 +942,14 @@ func TestUsageLogSelectColumnsIncludesUpstreamResponseAuditFields(t *testing.T) 
 
 func usageLogScanValues(values ...any) []any {
 	// Keep older tests focused on their target fields while matching usageLogSelectColumns.
-	// Snapshots precede upstream_request_id, session_id, native_compaction_v2, and created_at.
-	if len(values) < 4 {
+	// Snapshots precede upstream_request_id, session_id, compaction, cache TTLs, and created_at.
+	if len(values) < 6 {
 		return values
 	}
 	out := make([]any, 0, len(values)+2)
-	out = append(out, values[:len(values)-4]...)
+	out = append(out, values[:len(values)-6]...)
 	out = append(out, sql.NullString{}, sql.NullString{})
-	out = append(out, values[len(values)-4:]...)
+	out = append(out, values[len(values)-6:]...)
 	return out
 }
 
@@ -1013,9 +1021,13 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{Valid: true, String: "upstream-image-request"}, // upstream_request_id
 			sql.NullString{Valid: true, String: "image-session"},
 			false, // native_compaction_v2
+			31,    // cache_creation_30m_tokens
+			47,    // cache_creation_12h_tokens
 			now,
 		)})
 		require.NoError(t, err)
+		require.Equal(t, 31, log.CacheCreation30mTokens)
+		require.Equal(t, 47, log.CacheCreation12hTokens)
 		require.Equal(t, 2, log.ImageCount)
 		require.NotNil(t, log.UpstreamRequestID)
 		require.Equal(t, "upstream-image-request", *log.UpstreamRequestID)
@@ -1097,6 +1109,8 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},  // upstream_request_id
 			sql.NullString{},  // session_id
 			false,             // native_compaction_v2
+			0,                 // cache_creation_30m_tokens
+			0,                 // cache_creation_12h_tokens
 			now,
 		)})
 		require.NoError(t, err)
@@ -1160,6 +1174,8 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},  // upstream_request_id
 			sql.NullString{},  // session_id
 			true,              // native_compaction_v2
+			0,                 // cache_creation_30m_tokens
+			0,                 // cache_creation_12h_tokens
 			now,
 		)})
 		require.NoError(t, err)
@@ -1224,6 +1240,8 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			sql.NullString{},  // upstream_request_id
 			sql.NullString{},  // session_id
 			false,             // native_compaction_v2
+			0,                 // cache_creation_30m_tokens
+			0,                 // cache_creation_12h_tokens
 			now,
 		)})
 		require.NoError(t, err)

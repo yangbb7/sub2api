@@ -74,7 +74,7 @@ func accountCodexToolCapabilities(account *Account, modelID string) map[string]j
 	official := err == nil && (strings.EqualFold(parsed.Hostname(), "api.openai.com") ||
 		(account.IsOpenAIOAuth() && strings.EqualFold(parsed.Hostname(), "chatgpt.com")))
 	modelFamily := normalizeKnownOpenAICodexModel(modelID)
-	if account.IsOpenAI() && official && (isOpenAIGPT6AstraModel(modelID) || modelFamily == "gpt-6-sol" || modelFamily == "gpt-6-luna" || openai.IsGPT61SolModelSpelling(modelID)) {
+	if account.IsOpenAI() && official && (isOpenAIGPT6AstraModel(modelID) || modelFamily == "gpt-6-sol" || modelFamily == "gpt-6-luna" || openai.IsGPT61SolModelSpelling(modelID) || openai.IsGPT61TerraModelSpelling(modelID)) {
 		defaults := map[string]json.RawMessage{
 			"supports_search_tool":  json.RawMessage("true"),
 			"apply_patch_tool_type": json.RawMessage(`"freeform"`),
