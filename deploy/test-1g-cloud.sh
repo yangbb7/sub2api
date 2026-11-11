@@ -441,6 +441,9 @@ echo "Running source upload deadline tests..."
 echo "Running simple production deploy/rollback script tests..."
 "${DEPLOY_DIR}/test-simple-prod-scripts.sh"
 
+echo "Running local frontend build checks..."
+bash "${DEPLOY_DIR}/test-frontend-build.sh"
+
 echo "Running Cloudflare DNS mock tests..."
 "${DEPLOY_DIR}/test-cloudflare-upsert-dns.sh"
 

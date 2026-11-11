@@ -1005,6 +1005,15 @@ ensure_clean_git_tree_for_local_binary() {
   fi
 }
 
+build_frontend_for_deploy() {
+  (
+    cd "${ROOT_DIR}/frontend" &&
+      pnpm install --frozen-lockfile --prefer-offline &&
+      pnpm exec vitest run src/i18n/__tests__/runtimeInterpolation.spec.ts &&
+      VITE_DISABLE_CHECKER=true pnpm exec vite build --config vite.config.ts
+  )
+}
+
 create_source_archive() {
   echo "Creating build context for ${BUILD_STRATEGY} image..."
   local archive_dir="${tmp_dir}/source"
@@ -1022,7 +1031,7 @@ create_source_archive() {
     target_goos="${PLATFORM%%/*}"
     target_goarch="${PLATFORM#*/}"
     echo "Building frontend locally for embedded binary..."
-    (cd "${ROOT_DIR}/frontend" && VITE_DISABLE_CHECKER=true pnpm exec vite build --config vite.config.ts)
+    build_frontend_for_deploy
     test -f "${ROOT_DIR}/backend/internal/web/dist/index.html"
     echo "Building backend binary locally for ${PLATFORM}..."
     go_build_args=(
@@ -1038,7 +1047,7 @@ create_source_archive() {
     git -C "${ROOT_DIR}" archive --format=tar HEAD | tar -x -C "${archive_dir}"
     if [ "${REMOTE_DOCKERFILE}" = "deploy/Dockerfile.prebuilt" ]; then
       echo "Building frontend locally for prebuilt remote image..."
-      (cd "${ROOT_DIR}/frontend" && VITE_DISABLE_CHECKER=true pnpm exec vite build --config vite.config.ts)
+      build_frontend_for_deploy
       test -f "${ROOT_DIR}/backend/internal/web/dist/index.html"
       rm -rf "${archive_dir}/backend/internal/web/dist"
       mkdir -p "${archive_dir}/backend/internal/web"
