@@ -375,6 +375,7 @@ func TestForwardOpenAIAPIKeyVideoReadPreUploadAndPostUploadBoundaries(t *testing
 		var failoverErr *UpstreamFailoverError
 		require.ErrorAs(t, err, &failoverErr)
 		require.Equal(t, http.StatusNotFound, failoverErr.StatusCode)
+		require.True(t, failoverErr.VideoFileRejected)
 		require.True(t, failoverErr.ShouldRetryNextAccount())
 		require.False(t, failoverErr.ShouldReportAccountScheduleFailure())
 		require.False(t, c.Writer.Written(), "failover must leave response uncommitted for next account")

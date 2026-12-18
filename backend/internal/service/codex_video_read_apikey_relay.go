@@ -341,10 +341,11 @@ func (s *OpenAIGatewayService) uploadOpenAIAPIKeyVideoFile(
 			(resp.StatusCode == http.StatusServiceUnavailable && upstreamCode == "video_storage_full")
 		if isFilesCompatOrStoragePressure {
 			return "", &UpstreamFailoverError{
-				StatusCode:      resp.StatusCode,
-				ResponseHeaders: resp.Header.Clone(),
-				ResponseBody:    errBody,
-				Stage:           GatewayFailureStageRequestCompatibility,
+				StatusCode:        resp.StatusCode,
+				ResponseHeaders:   resp.Header.Clone(),
+				ResponseBody:      errBody,
+				Stage:             GatewayFailureStageRequestCompatibility,
+				VideoFileRejected: true,
 			}
 		}
 
@@ -354,7 +355,9 @@ func (s *OpenAIGatewayService) uploadOpenAIAPIKeyVideoFile(
 			Body:       io.NopCloser(bytes.NewReader(errBody)),
 		}
 		shouldDisable := s.handleFailoverSideEffects(ctx, synthResp, account, errBody, upstreamModel)
-		return "", s.newOpenAIAccountFailoverError(account, resp.StatusCode, resp.Header, errBody, upstreamMsg, shouldDisable, false)
+		failoverErr := s.newOpenAIAccountFailoverError(account, resp.StatusCode, resp.Header, errBody, upstreamMsg, shouldDisable, false)
+		failoverErr.VideoFileRejected = true
+		return "", failoverErr
 	}
 
 	if !gjson.ValidBytes(respBody) || !gjson.ParseBytes(respBody).IsObject() {

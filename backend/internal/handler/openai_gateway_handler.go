@@ -1227,14 +1227,16 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					// This is the cross-account boundary. Same-account pool retries above
 					// reuse the selected credential and are not a replay to another account.
 					// Streaming Responses has no durable cross-account idempotency contract,
-					// so it must not replay to another credential. The only non-streaming
-					// exception is an explicit upstream authentication failure: a 401/403
+					// so it must not replay to another credential. For non-streaming
+					// requests, an explicit upstream authentication failure (401/403)
 					// proves the rejected credential cannot have accepted the request.
 					safePoolAuthFailover := !reqStream &&
 						(failoverErr.StatusCode == http.StatusUnauthorized || failoverErr.StatusCode == http.StatusForbidden)
+					// A rejected file upload precedes the first Responses request.
+					safeVideoFailover := videoRead && failoverErr.VideoFileRejected
 					// Grok uses its own bounded credential/rate-limit failover policy.
 					// The OpenAI Responses replay restriction must not suppress it.
-					if account.Platform != service.PlatformGrok && !safePoolAuthFailover && !openAIResponsesSafePreOutputReplay(c, sessionHashBody) {
+					if account.Platform != service.PlatformGrok && !safePoolAuthFailover && !safeVideoFailover && !openAIResponsesSafePreOutputReplay(c, sessionHashBody) {
 						service.StreamAttemptMarkOutcome(c, "retry_blocked_unsafe")
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return

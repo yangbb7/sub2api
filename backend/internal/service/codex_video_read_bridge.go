@@ -946,13 +946,15 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 				Message:            upstreamMsg,
 			})
 			_ = s.handleFailoverSideEffects(ctx, synthResp, account, respBody, upstreamModel)
-			return nil, newOpenAIUpstreamFailoverError(
+			failoverErr := newOpenAIUpstreamFailoverError(
 				statusErr.StatusCode(),
 				respHeaders,
 				respBody,
 				upstreamMsg,
 				false,
 			)
+			failoverErr.VideoFileRejected = true
+			return nil, failoverErr
 		}
 		return partialResultOrNil(false), s.writeOpenAIVideoPostUploadFailure(c, runErr)
 	}
